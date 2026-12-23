@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEAVENS ENTERPRISE — LR / Consignment Note Billing</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper-w: 595.28pt;
+    --paper-h: 841.89pt;
+    --ink: #111827;
+    --accent: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  /* A4 Sheet Styling */
+  .sheet-wrap {
+    width: 100%;
+    overflow-x: auto;
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 24px;
+  }
+  .sheet-scale {
+    transform-origin: top center;
+    transition: transform 0.2s ease;
+  }
+  .sheet {
+    position: relative;
+    width: 595.28pt;
+    height: 841.89pt;
+    background: #fff;
+    color: #000;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    overflow: hidden;
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.18;
+    page-break-after: always;
+    break-after: page;
+  }
+  .sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .ruling {
+    position: absolute;
+    inset: 0;
+    width: 595.28pt;
+    height: 841.89pt;
+    pointer-events: none;
+  }
+  .cell {
+    position: absolute;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .cell.middle { justify-content: center; }
+  .cell.bottom { justify-content: flex-end; }
+  .cell.center { text-align: center; align-items: center; }
+  .cell.right { text-align: right; align-items: flex-end; }
+  .cell.justify { text-align: justify; }
+  .cell .ink {
+    width: 100%;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .cell.bold .ink, .bold { font-weight: 700; }
+  .cell.under .ink { text-decoration: underline; }
+  .cell.accent .ink { color: #b91c1c; }
+  .paper-logo {
+    position: absolute;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* Custom Toast / Modal */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s ease;
+    z-index: 9999;
+  }
+  #toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+
+  /* Print Styles: Only print the 3 exact A4 sheets */
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    html, body {
+      background: #fff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 595.28pt !important;
+    }
+    .no-print { display: none !important; }
+    #print-root {
+      display: block !important;
+    }
+    .sheet {
+      box-shadow: none !important;
+      margin: 0 !important;
+      width: 595.28pt !important;
+      height: 841.89pt !important;
+      page-break-after: always !important;
+      break-after: page !important;
+    }
+    .sheet:last-child {
+      page-break-after: auto !important;
+      break-after: auto !important;
+    }
+  }
+  #print-root { display: none; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Top App Bar -->
+<header class="no-print sticky top-0 z-40 bg-slate-900 text-white shadow-md">
+  <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-red-600 flex items-center justify-center font-extrabold text-sm tracking-tight shadow">
+        HE
+      </div>
+      <div>
+        <h1 class="text-base font-bold leading-tight">HEAVENS ENTERPRISE</h1>
+        <p class="text-[11px] text-slate-300">Transport LR / Consignment Note Billing</p>
+      </div>
+    </div>
+
+    <!-- Primary Nav Tabs -->
+    <nav class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl">
+      <button type="button" data-tab="create" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-white text-slate-900 shadow-sm">
+        Create LR
+      </button>
+      <button type="button" data-tab="saved" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-300 hover:text-white">
+        Saved LRs <span id="saved-count" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-700 text-white">0</span>
+      </button>
+      <button type="button" data-tab="settings" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-300 hover:text-white">
+        Company Settings
+      </button>
+      <button type="button" data-tab="sync" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-300 hover:text-white">
+        Sync <span id="sync-dot" class="inline-block w-2 h-2 rounded-full ml-1 align-middle bg-slate-500"></span>
+      </button>
+    </nav>
+
+    <!-- Action Buttons -->
+    <div class="flex items-center gap-2">
+      <button type="button" id="btn-new" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white transition">
+        + New
+      </button>
+      <button type="button" id="btn-save" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+        Save LR
+      </button>
+      <button type="button" id="btn-print" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">
+        Print 3 Copies
+      </button>
+      <button type="button" id="btn-pdf" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition">
+        Download PDF
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Main Workspace -->
+<main class="no-print flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5">
+
+  <!-- TAB 1: CREATE LR -->
+  <section id="tab-create" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <!-- Left Editor Column -->
+    <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <!-- 3-Step Bar -->
+      <div id="step-tabs" class="grid grid-cols-3 border-b border-slate-200 bg-slate-50">
+        <button type="button" data-step="0" class="step-btn py-3 px-2 text-xs sm:text-sm font-semibold border-b-2 border-red-600 text-red-700 bg-white">
+          1. Trip details
+        </button>
+        <button type="button" data-step="1" class="step-btn py-3 px-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          2. Sender &amp; receiver
+        </button>
+        <button type="button" data-step="2" class="step-btn py-3 px-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          3. Goods &amp; charges
+        </button>
+      </div>
+
+      <!-- Dynamic Form Content -->
+      <div id="editor-body" class="p-4 sm:p-5 space-y-4 max-h-[calc(100vh-220px)] overflow-y-auto"></div>
+
+      <!-- Step Footer -->
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border-t border-slate-200">
+        <button type="button" id="btn-prev" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40">
+          ← Previous
+        </button>
+        <span id="step-indicator" class="text-xs font-medium text-slate-500">Step 1 of 3</span>
+        <button type="button" id="btn-next" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">
+          Next →
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Live A4 Preview Column -->
+    <div class="xl:col-span-7 flex flex-col gap-3">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Preview Copy:</span>
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg">
+            <button type="button" data-copy="0" class="copy-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-red-700 shadow-sm">Consignor</button>
+            <button type="button" data-copy="1" class="copy-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900">Consignee</button>
+            <button type="button" data-copy="2" class="copy-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900">Driver</button>
+          </div>
+        </div>
+        <button type="button" id="btn-zoom" class="px-3 py-1 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100">
+          Enlarge Preview
+        </button>
+      </div>
+
+      <div id="preview-container" class="sheet-wrap bg-slate-200/70 rounded-2xl border border-slate-300/70 min-h-[600px]">
+        <div id="preview-scale" class="sheet-scale"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SAVED LRs -->
+  <section id="tab-saved" class="hidden">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Saved LRs Register</h2>
+          <p class="text-xs text-slate-500">All receipts are stored locally in your browser.</p>
+        </div>
+        <input type="search" id="saved-search" placeholder="Search LR no., consignor, consignee, lorry..." class="w-full sm:w-72 px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <div id="saved-list" class="overflow-x-auto"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: COMPANY SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 max-w-4xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Company Settings</h2>
+          <p class="text-xs text-slate-500">Update letterhead, logo, bank details, and printed conditions.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-reset-settings" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100">
+            Reset Defaults
+          </button>
+          <button type="button" id="btn-save-settings" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white">
+            Save Settings
+          </button>
+        </div>
+      </div>
+
+      <div id="settings-body" class="space-y-6"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SYNC -->
+  <section id="tab-sync" class="hidden">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 max-w-2xl mx-auto space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Sync between phone and laptop</h2>
+        <p class="text-xs text-slate-500 mt-1">Saved LRs and company settings stay the same on every device that uses the same Google account. Your data is stored in your own Google Drive. The LR you are editing is sent only after you click <b>Save LR</b>.</p>
+      </div>
+
+      <details id="google-setup" class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <summary class="text-sm font-bold text-slate-900 cursor-pointer">Google setup (only once)</summary>
+        <div class="space-y-2 pt-2">
+          <p class="text-xs text-slate-700">1. In Google Cloud Console, turn on <b>Google Drive API</b> and create an OAuth Client ID of type <b>Web application</b>.</p>
+          <p class="text-xs text-slate-700">2. Add this to <b>Authorised JavaScript origins</b>: <code id="google-origin" class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 break-all"></code></p>
+          <p class="text-xs text-slate-700">3. Paste the Client ID here:</p>
+          <div class="flex flex-wrap gap-2">
+            <input id="google-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="xxxxx.apps.googleusercontent.com" class="flex-1 min-w-[220px] px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-red-500">
+            <button type="button" id="btn-save-client-id" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">Save Client ID</button>
+          </div>
+          <p id="google-client-id-error" class="text-[11px] text-red-600 hidden"></p>
+          <p class="text-[11px] text-slate-500">Credentials page: <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="underline">console.cloud.google.com/apis/credentials</a></p>
+        </div>
+      </details>
+
+      <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+        <h3 class="text-sm font-bold text-slate-900">Sign in with Google</h3>
+        <p class="text-xs text-slate-500">Use the same Google account on your phone and laptop. A Google window opens. Choose your account and allow Drive access.</p>
+        <div id="sync-signed-out" class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-google-signin" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-40">
+            <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+            Sign in with Google
+          </button>
+        </div>
+        <div id="sync-signed-in" class="hidden flex-wrap items-center gap-2">
+          <span id="sync-user" class="text-sm font-medium text-slate-800"></span>
+          <button type="button" id="btn-account-sync" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-40">Sync now</button>
+          <button type="button" id="btn-google-signout" class="px-4 py-2 rounded-xl text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50">Sign out</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="sync-status" class="text-xs text-slate-500">Sync is off on this device.</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<!-- Hidden Print Container (always renders all 3 copies for window.print) -->
+<div id="print-root"></div>
+
+<!-- Toast notification (no alert/confirm) -->
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_PROFILE = 'heavens_lr_profile_v3';
+  const STORAGE_SAVED = 'heavens_lr_saved_v3';
+  const STORAGE_GOOGLE_CLIENT_ID = 'heavens_lr_google_client_id_v1';
+  const STORAGE_GOOGLE_WANTED = 'heavens_lr_google_wanted_v1';
+  // Paste your Google OAuth Client ID here to skip the setup box on every device.
+  const DEFAULT_GOOGLE_CLIENT_ID = '';
+  const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email';
+  const DRIVE_FILE_NAME = 'heavens-enterprise-lr-sync.json';
+  const GIS_SRC = 'https://accounts.google.com/gsi/client';
+  const PDF_PAGE = { width: 595.28, height: 841.89, density: 2.2 };
+  const COPY_NAMES = ['Consignor', 'Consignee', 'Driver'];
+
+  // Default Company Profile
+  const DEFAULTS = {
+    companyName: 'HEAVENS ENTERPRISE',
+    address1: 'SHED NO 1 BHUMESHWAR INDUSTRIAL AREA',
+    address2: 'SHED NO 4 AND 5 Gondal Road Rajkot',
+    mob1: '6352720619',
+    mob2: '',
+    email: 'heavensenterprise70@gmail.com',
+    gstin: '24BIWPH9797J1Z5',
+    pan: 'BIWPH9797J',
+    state: '24-Gujarat',
+    transportId: '',
+    stampCity: 'Subject to Rajkot Jurisdiction only',
+    bankName: 'Central Bank of India',
+    bankAccount: '5659291732',
+    bankIfsc: 'CBIN0285101',
+    bankBranch: 'Dhebar Road South, Rajkot',
+    cautionText: 'This Consignment will not be detained, diverted, re-routed or re-booked without Consignee Bank written permission. Will be delivered at the destination.',
+    demurrageText: 'Demurrage chargeable after 3 days from today @ Rs. 500/- per day per ton on weight charged.',
+    noticeText: 'The consignment covered by this set of special Lorry Receipt form shall be stored at the destination under the control of the Transport Operator and shall be delivered to or to the order of the Consignee Bank whose name is mentioned in the Lorry Receipt. It will under no circumstances be delivered to anyone without the written authority from the Consignee Bank or its order, endorsed on the Consignee Copy or on a separate letter of authority.',
+    logoDataUrl: '',
+    logoSize: 'md'
+  };
+
+  const CHARGE_FIELDS = [
+    ['chgFreight', 'Freight'],
+    ['chgHamali', 'Hamali'],
+    ['chgSt', 'St. Chg.'],
+    ['chgRisk', 'Risk Chg.'],
+    ['chgOther', 'Other Chg.'],
+    ['chgSub', 'Sub Total'],
+    ['chgGst', 'GST']
+  ];
+
+  const BANK_FIELDS = [
+    ['bankName', 'Bank'],
+    ['bankAccount', 'A/C No.'],
+    ['bankIfsc', 'IFSC'],
+    ['bankBranch', 'Branch']
+  ];
+
+  function todayFormatted() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${dd}-${mm}-${d.getFullYear()}`;
+  }
+
+  function blankReceipt(nextLrNo = '') {
+    return {
+      id: 'lr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      lrNo: nextLrNo,
+      lrDate: todayFormatted(),
+      fromLocation: 'RAJKOT',
+      toLocation: '',
+      lorryNo: '',
+      gstPayableBy: 'CONSIGNEE',
+      driverName: '',
+      ewayBillNo: '',
+      consignorName: '',
+      consignorAddress: '',
+      consignorGst: '',
+      consigneeName: '',
+      consigneeAddress: '',
+      consigneeGst: '',
+      packages: '',
+      description: '',
+      actualWeight: '',
+      chargedWeight: '',
+      invoiceNo: '',
+      valueRs: '',
+      vehicleType: '',
+      vehicleMode: 'ROAD',
+      chgFreight: '',
+      chgHamali: '',
+      chgSt: '',
+      chgRisk: '',
+      chgOther: '',
+      chgSub: '',
+      chgGst: '',
+      paidLabel: 'TO PAY',
+      loadingIn: '',
+      loadingOut: '',
+      unloadingIn: '',
+      unloadingOut: '',
+      insurance: 'Not insured',
+      insCompany: '',
+      insPolicyNo: '',
+      insDate: '',
+      insAmount: ''
+    };
+  }
+
+  // State
+  let profile = loadProfile();
+  let savedList = loadSaved();
+  let receipt = blankReceipt(suggestNextLrNo());
+  let currentStep = 0;
+  let activeCopy = 0;
+  let zoomed = false;
+  let googleClientId = loadGoogleClientId();
+  let googleToken = null;
+  let googleUser = null;
+  let googleWanted = loadGoogleWanted();
+  let tokenClient = null;
+  let tokenPending = null;
+  let gisLoading = null;
+  let syncing = false;
+  let lastSyncAt = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILE);
+      const p = raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+      if (!Number.isFinite(p._pu)) p._pu = 0;
+      return p;
+    } catch {
+      return { ...DEFAULTS, _pu: 0 };
+    }
+  }
+
+  function saveProfileToStorage() {
+    try { localStorage.setItem(STORAGE_PROFILE, JSON.stringify(profile)); } catch {}
+  }
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(STORAGE_SAVED);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      let migrated = false;
+      const out = arr.filter(x => x && typeof x === 'object' && x.id).map(x => {
+        if (!Number.isFinite(x._u)) {
+          migrated = true;
+          return { ...x, _u: Date.now() };
+        }
+        return x;
+      });
+      if (migrated) {
+        try { localStorage.setItem(STORAGE_SAVED, JSON.stringify(out)); } catch {}
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  function activeItems() {
+    return savedList.filter(x => !x._del);
+  }
+
+  function saveListToStorage() {
+    try { localStorage.setItem(STORAGE_SAVED, JSON.stringify(savedList)); } catch {}
+    $('saved-count').textContent = activeItems().length;
+  }
+
+  function suggestNextLrNo() {
+    const list = activeItems();
+    if (!list.length) return '101';
+    const nums = list.map(x => parseInt(x.lrNo, 10)).filter(n => !isNaN(n));
+    return nums.length ? String(Math.max(...nums) + 1) : String(list.length + 1);
+  }
+
+  // ---- Sync (phone <-> laptop through the user's Google Drive) ----
+  function loadGoogleClientId() {
+    try { return (localStorage.getItem(STORAGE_GOOGLE_CLIENT_ID) || DEFAULT_GOOGLE_CLIENT_ID || '').trim(); } catch { return DEFAULT_GOOGLE_CLIENT_ID; }
+  }
+
+  function loadGoogleWanted() {
+    try { return localStorage.getItem(STORAGE_GOOGLE_WANTED) === '1'; } catch { return false; }
+  }
+
+  function setGoogleWanted(v) {
+    googleWanted = !!v;
+    try {
+      if (v) localStorage.setItem(STORAGE_GOOGLE_WANTED, '1');
+      else localStorage.removeItem(STORAGE_GOOGLE_WANTED);
+    } catch {}
+  }
+
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (!gisLoading) {
+      gisLoading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = GIS_SRC;
+        s.async = true;
+        s.defer = true;
+        s.onload = () => resolve();
+        s.onerror = () => { gisLoading = null; reject(new Error('Could not load Google sign-in. Check your internet.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return gisLoading;
+  }
+
+  function authError(message) {
+    const e = new Error(message);
+    e.auth = true;
+    return e;
+  }
+
+  function onGoogleToken(resp) {
+    const pending = tokenPending;
+    tokenPending = null;
+    if (!pending) return;
+    if (!resp || resp.error) {
+      const code = (resp && (resp.error_description || resp.error)) || 'Google sign-in failed';
+      if (code === 'access_denied' || code === 'popup_closed') pending.reject(authError('Google sign-in was cancelled'));
+      else pending.reject(authError(String(code)));
+      return;
+    }
+    googleToken = {
+      accessToken: resp.access_token,
+      expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000
+    };
+    pending.resolve(googleToken);
+  }
+
+  async function requestGoogleToken(promptText) {
+    if (!googleClientId) throw authError('Add your Google Client ID first');
+    await loadGis();
+    return new Promise((resolve, reject) => {
+      try {
+        if (!tokenClient) {
+          tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: googleClientId,
+            scope: GOOGLE_SCOPE,
+            callback: onGoogleToken,
+            error_callback: (err) => {
+              const pending = tokenPending;
+              tokenPending = null;
+              if (pending) pending.reject(authError((err && (err.message || err.type)) || 'Google sign-in failed'));
+            }
+          });
+        }
+        tokenPending = { resolve, reject };
+        tokenClient.requestAccessToken({ prompt: promptText });
+      } catch (err) {
+        tokenPending = null;
+        reject(authError((err && err.message) || 'Google sign-in failed'));
+      }
+    });
+  }
+
+  async function ensureGoogleToken() {
+    if (googleToken && Date.now() < googleToken.expiresAt - 60000) return googleToken;
+    googleToken = null;
+    if (!googleWanted) throw authError('Please sign in with Google');
+    try {
+      return await requestGoogleToken('');
+    } catch {
+      throw authError('Google session ended. Please sign in again.');
+    }
+  }
+
+  function friendlyAuthMessage(err) {
+    const raw = String((err && err.message) || err || 'Google sign-in failed');
+    if (/popup_closed|access_denied|cancelled/i.test(raw)) return 'Google sign-in was cancelled.';
+    if (/origin_mismatch|idpiframe|origin|not allowed/i.test(raw)) return 'This website address is not allowed in the Google Client ID. Add ' + location.origin + ' to Authorised JavaScript origins.';
+    if (/invalid_client|client_id|not found/i.test(raw)) return 'Google Client ID is wrong. Check it and save it again.';
+    if (/Could not load Google/i.test(raw)) return raw;
+    if (/Failed to fetch|network|Load failed/i.test(raw)) return 'Network error. Check your internet and try again.';
+    return raw;
+  }
+
+  async function googleSignIn() {
+    if (syncing) return;
+    try {
+      setSyncStatus('syncing', 'Opening Google sign-in...');
+      await requestGoogleToken('select_account');
+      setGoogleWanted(true);
+      updateSyncPanel();
+      await loadGoogleUser();
+      updateSyncPanel();
+      await syncNow(false);
+    } catch (err) {
+      const msg = friendlyAuthMessage(err);
+      if (!googleToken) updateSyncPanel();
+      setSyncStatus('error', msg);
+      showToast(msg);
+    }
+  }
+
+  async function googleSignOut() {
+    const tok = googleToken && googleToken.accessToken;
+    googleToken = null;
+    googleUser = null;
+    tokenPending = null;
+    setGoogleWanted(false);
+    lastSyncAt = 0;
+    updateSyncPanel();
+    if (tok && window.google && google.accounts && google.accounts.oauth2 && google.accounts.oauth2.revoke) {
+      try { google.accounts.oauth2.revoke(tok, () => {}); } catch {}
+    }
+    showToast('Signed out. Local data stays on this device.');
+  }
+
+  async function loadGoogleUser() {
+    try {
+      const res = await googleFetch('https://www.googleapis.com/oauth2/v3/userinfo');
+      if (!res.ok) return;
+      const d = await res.json();
+      googleUser = { email: d.email || '', name: d.name || '' };
+    } catch {}
+  }
+
+  async function googleFetch(url, options = {}, retried = false) {
+    const tok = await ensureGoogleToken();
+    const headers = { ...(options.headers || {}), Authorization: 'Bearer ' + tok.accessToken };
+    const res = await fetch(url, { ...options, headers, cache: 'no-store' });
+    if (res.status === 401 && !retried) {
+      googleToken = null;
+      return googleFetch(url, options, true);
+    }
+    return res;
+  }
+
+  async function driveError(res, fallback) {
+    let msg = '';
+    let status = '';
+    try {
+      const data = await res.json();
+      if (data && data.error) {
+        msg = data.error.message || data.error.status || '';
+        status = data.error.status || '';
+      }
+    } catch {}
+    if (res.status === 401) return authError('Google session ended. Please sign in again.');
+    if (res.status === 403 && /drive api|accessNotConfigured|has not been used|disabled/i.test(msg + ' ' + status)) {
+      return new Error('Turn on Google Drive API in your Google Cloud project.');
+    }
+    if (res.status === 403) return new Error(msg || 'Google Drive did not allow this.');
+    return new Error(msg || fallback || ('Google Drive error ' + res.status));
+  }
+
+  async function findDriveFile() {
+    const q = encodeURIComponent("name='" + DRIVE_FILE_NAME + "' and trashed=false");
+    const res = await googleFetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=' + q + '&fields=files(id,name)&pageSize=10');
+    if (!res.ok) throw await driveError(res, 'Could not read Google Drive');
+    const data = await res.json().catch(() => ({}));
+    return (data.files && data.files[0]) || null;
+  }
+
+  async function readDriveData(fileId) {
+    const res = await googleFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media');
+    if (!res.ok) throw await driveError(res, 'Could not read data from Google Drive');
+    return await res.json().catch(() => null);
+  }
+
+  async function writeDriveData(fileId, payload) {
+    let id = fileId;
+    if (!id) {
+      const res = await googleFetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: DRIVE_FILE_NAME, parents: ['appDataFolder'] })
+      });
+      if (!res.ok) throw await driveError(res, 'Could not create the sync file in Google Drive');
+      const created = await res.json().catch(() => ({}));
+      id = created.id;
+      if (!id) throw new Error('Could not create the sync file in Google Drive');
+    }
+    const up = await googleFetch('https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(id) + '?uploadType=media', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!up.ok) throw await driveError(up, 'Could not save to Google Drive');
+  }
+
+  function snapshot() {
+    return { profile, profileU: Number(profile._pu) || 0, items: savedList };
+  }
+
+  function normalizeState(s) {
+    const o = s && typeof s === 'object' ? s : {};
+    const prof = o.profile && typeof o.profile === 'object' && !Array.isArray(o.profile) ? o.profile : {};
+    const pu = Number.isFinite(o.profileU) ? o.profileU : (Number.isFinite(prof._pu) ? prof._pu : 0);
+    const items = Array.isArray(o.items)
+      ? o.items
+          .filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id.length > 0 && x.id.length <= 100)
+          .slice(0, 5000)
+          .map(x => ({ ...x, _u: Number.isFinite(x._u) ? x._u : 0 }))
+      : [];
+    return { profile: prof, profileU: pu, items };
+  }
+
+  function mergeState(a, b) {
+    a = normalizeState(a);
+    b = normalizeState(b);
+    const winner = b.profileU > a.profileU ? b : a;
+    const map = new Map();
+    for (const it of [...a.items, ...b.items]) {
+      const cur = map.get(it.id);
+      if (!cur || it._u >= cur._u) map.set(it.id, it);
+    }
+    return {
+      profile: winner.profile,
+      profileU: winner.profileU,
+      items: [...map.values()].sort((x, y) => y._u - x._u)
+    };
+  }
+
+  function stableStringify(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+
+  function stateSignatureOf(state) {
+    const s = normalizeState(state);
+    return stableStringify(s.profile) + '||' + s.items.map(x => JSON.stringify(x)).sort().join('|');
+  }
+
+  function stateSignature() {
+    return stateSignatureOf(snapshot());
+  }
+
+  function setSyncStatus(kind, text) {
+    const colors = { ok: 'bg-emerald-400', syncing: 'bg-amber-400', error: 'bg-red-500', off: 'bg-slate-500' };
+    const base = 'inline-block w-2 h-2 rounded-full align-middle ' + (colors[kind] || colors.off);
+    const navDot = $('sync-dot');
+    if (navDot) navDot.className = base + ' ml-1';
+    const statusDot = $('sync-status-dot');
+    if (statusDot) statusDot.className = base;
+    $('sync-status').textContent = text || '';
+  }
+
+  function syncOn() {
+    return !!googleToken;
+  }
+
+  function updateSyncPanel() {
+    const setup = $('google-setup');
+    if (setup && !googleClientId) setup.open = true;
+    const originEl = $('google-origin');
+    if (originEl) originEl.textContent = location.origin;
+    const idInput = $('google-client-id');
+    if (idInput && document.activeElement !== idInput) idInput.value = googleClientId;
+    const signedIn = !!googleToken;
+    $('sync-signed-out').classList.toggle('hidden', signedIn);
+    $('sync-signed-out').classList.toggle('flex', !signedIn);
+    $('sync-signed-in').classList.toggle('hidden', !signedIn);
+    $('sync-signed-in').classList.toggle('flex', signedIn);
+    if (signedIn) {
+      const label = (googleUser && (googleUser.email || googleUser.name)) || 'Google account';
+      $('sync-user').textContent = 'Signed in as ' + label;
+    }
+    $('btn-google-signin').disabled = signedIn || !googleClientId;
+    $('btn-account-sync').disabled = !signedIn;
+    if (!signedIn) {
+      if (!googleClientId) setSyncStatus('off', 'Add your Google Client ID first.');
+      else if (!googleWanted) setSyncStatus('off', 'Sync is off on this device.');
+      else setSyncStatus('syncing', 'Connecting to Google Drive...');
+    } else if (lastSyncAt) setSyncStatus('ok', 'Last synced at ' + new Date(lastSyncAt).toLocaleTimeString());
+    else setSyncStatus('ok', 'Google sync is on for this device.');
+  }
+
+  async function resumeGoogleSession() {
+    if (!googleClientId || !googleWanted || googleToken) return;
+    try {
+      setSyncStatus('syncing', 'Connecting to Google Drive...');
+      await requestGoogleToken('');
+      await loadGoogleUser();
+      updateSyncPanel();
+      await syncNow(false);
+    } catch {
+      googleToken = null;
+      googleUser = null;
+      updateSyncPanel();
+    }
+  }
+
+  function applySyncedState(data) {
+    const merged = normalizeState(data);
+    if (merged.profileU >= (Number(profile._pu) || 0)) {
+      profile = { ...DEFAULTS, ...merged.profile, _pu: merged.profileU };
+      saveProfileToStorage();
+    }
+    savedList = merged.items;
+    saveListToStorage();
+    if (!$('tab-saved').classList.contains('hidden')) drawSavedList();
+    if (!$('tab-settings').classList.contains('hidden')) drawSettings();
+    renderPreview();
+  }
+
+  async function syncNow(manual) {
+    if (!syncOn()) {
+      if (manual) showToast('Sign in with Google first');
+      return;
+    }
+    if (syncing) return;
+    syncing = true;
+    setSyncStatus('syncing', 'Syncing...');
+    try {
+      const file = await findDriveFile();
+      const remoteRaw = file ? await readDriveData(file.id) : null;
+      const localSnap = snapshot();
+      const remoteState = remoteRaw ? normalizeState(remoteRaw) : { profile: {}, profileU: 0, items: [] };
+      const merged = mergeState(localSnap, remoteState);
+      const needUpload = !file || stateSignatureOf(merged) !== stateSignatureOf(remoteState);
+      const before = stateSignature();
+      applySyncedState(merged);
+      const changed = stateSignature() !== before;
+      if (needUpload) {
+        await writeDriveData(file ? file.id : null, {
+          app: 'heavens-enterprise-lr',
+          version: 1,
+          savedAt: new Date().toISOString(),
+          ...merged
+        });
+      }
+      lastSyncAt = Date.now();
+      setSyncStatus('ok', 'Last synced at ' + new Date(lastSyncAt).toLocaleTimeString());
+      if (changed && !manual) showToast('Updated from another device');
+      else if (manual) showToast('Sync complete');
+    } catch (err) {
+      if (err && err.auth) {
+        googleToken = null;
+        googleUser = null;
+        updateSyncPanel();
+        setSyncStatus('off', 'Please sign in with Google again to sync.');
+        if (manual) showToast('Please sign in again');
+        return;
+      }
+      const msg = err && err.message ? err.message : 'network error';
+      setSyncStatus('error', 'Sync failed: ' + msg);
+      if (manual) showToast('Sync failed: ' + msg);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function scheduleSync() {
+    if (!syncOn()) return;
+    clearTimeout(scheduleSync._t);
+    scheduleSync._t = setTimeout(() => syncNow(false), 900);
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function validLogo(url) {
+    return typeof url === 'string' && /^(data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,)/i.test(url);
+  }
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function parseNum(v) {
+    const n = parseFloat(String(v ?? '').replace(/[^\d.-]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function computeTotal() {
+    const sum = ['chgFreight', 'chgHamali', 'chgSt', 'chgRisk', 'chgOther', 'chgGst']
+      .reduce((acc, k) => acc + parseNum(receipt[k]), 0);
+    return sum > 0 ? sum.toFixed(2) : '';
+  }
+
+  // Exact updated A4 SVG ruling grid coordinates (shared by Preview, Print, and PDF 1.4 export)
+  function getRules() {
+    return [
+      // Outer frame: Top margin reduced to y=16pt, bottom extended to y=812pt
+      [19.81, 16, 0.9, 796], [574.9, 16, 0.9, 796],
+      [19.81, 16, 555.99, 0.9], [19.81, 811.1, 555.99, 0.9],
+
+      // Header bottom divider
+      [19.81, 112, 555.99, 0.9],
+
+      // Caution | Copy/Risk | Right column vertical dividers
+      [199.1, 112, 0.8, 171], [386.7, 112, 0.8, 313],
+
+      // Left column: Caution header & Consignment Note box
+      [19.81, 132, 179.3, 0.8], [19.81, 210, 179.3, 0.8], [19.81, 283, 366.9, 0.8],
+
+      // Middle column: Copy tag & Owner's Risk divider
+      [199.1, 132, 187.6, 0.8], [199.1, 152, 187.6, 0.8],
+
+      // Right column: GST payable, Notice, From, To, Lorry, E-Way, Driver
+      [386.7, 145, 188.2, 0.8], [386.7, 255, 188.2, 0.8], [386.7, 279, 188.2, 0.8],
+      [386.7, 303, 188.2, 0.8], [386.7, 327, 188.2, 0.8], [386.7, 397, 188.2, 0.8],
+
+      // Expanded CONSIGNOR (283..354, 71pt) and CONSIGNEE (354..425, 71pt) boxes
+      [19.81, 354, 366.9, 0.8],
+
+      // Main Particulars & Charges Table flush directly beneath Consignee (y=425..595)
+      [19.81, 425, 555.99, 0.9], [19.81, 449, 555.99, 0.8], [19.81, 465, 555.99, 0.8],
+
+      // Table vertical columns
+      [102.44, 425, 0.8, 170], [241.4, 425, 0.8, 195], [296.98, 425, 0.8, 170],
+      [363.69, 425, 0.8, 170], [430.39, 449, 0.8, 146], [463.75, 425, 0.8, 195],
+
+      // Charge row horizontal lines
+      ...[481.25, 497.5, 513.75, 530, 546.25, 562.5, 578.75].map(y => [296.98, y, 166.77, 0.8]),
+
+      // Charged weight divider
+      [241.4, 513.75, 55.58, 0.8],
+
+      // Table bottom & Value / Vehicle row (595..620)
+      [19.81, 595, 555.99, 0.9], [19.81, 620, 555.99, 0.9],
+
+      // Loading / Unloading timing row (620..650) — PROJECT NAME / NO / WBS row removed completely
+      [158.77, 620, 0.8, 30], [297.73, 620, 0.8, 30], [436.7, 620, 0.8, 30],
+      [19.81, 650, 555.99, 0.9],
+
+      // Extended bottom footer boxes (650..812, height 162pt)
+      [202, 650, 0.8, 162], [380.35, 650, 0.8, 162]
+    ];
+  }
+
+  // Build A4 Sheet HTML
+  function buildCopy(index) {
+    const p = profile;
+    const d = receipt;
+    const parts = [`<article class="sheet" aria-label="${COPY_NAMES[index]} copy">`];
+
+    const svgRects = getRules()
+      .map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`)
+      .join('');
+    parts.push(`<svg class="ruling" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595.28 841.89" fill="#000">${svgRects}</svg>`);
+
+    function cell(x, y, w, h, pt, html, cls = '') {
+      if (html === '' || html === null || html === undefined) return;
+      parts.push(`<div class="cell ${cls}" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${h}pt;font-size:${pt}pt"><div class="ink">${html}</div></div>`);
+    }
+
+    const v = (k) => esc(d[k]);
+    const s = (k) => esc(p[k]);
+
+    // 6-line Heavens Enterprise Letterhead shifted up cleanly inside y=16..112
+    const addressLine = [p.address1, p.address2].filter(Boolean).join(' ');
+    const phoneLine = 'Phone no.: ' + [p.mob1, p.mob2].filter(Boolean).join(' / ');
+    cell(20, 18, 555, 13, 8.5, s('stampCity'), 'center under');
+    cell(26, 30, 430, 18, 15.5, s('companyName'), 'bold accent');
+    cell(26, 49, 430, 13, 8.5, esc(addressLine), 'bold');
+    cell(26, 62, 430, 11.5, 8.3, esc(phoneLine));
+    cell(26, 73.5, 430, 11.5, 8.3, 'Email: ' + s('email'));
+    cell(26, 85, 430, 11.5, 8.3, 'GSTIN: ' + s('gstin'), 'bold');
+    cell(26, 96.5, 430, 11.5, 8.3, 'State: ' + s('state'));
+
+    if (validLogo(p.logoDataUrl)) {
+      const width = { sm: 58, md: 76, lg: 94 }[p.logoSize] || 76;
+      parts.push(`<img class="paper-logo" alt="Company logo" style="left:${566 - width}pt;top:31pt;width:${width}pt;height:74pt" src="${esc(p.logoDataUrl)}">`);
+    }
+
+    // Left column: Caution & Consignment Note
+    cell(26, 114, 168, 16, 9, 'CAUTION', 'center bold middle');
+    cell(26, 136, 168, 42, 6.8, s('cautionText'), 'justify');
+    cell(26, 179, 168, 28, 6.8, s('demurrageText'), 'justify');
+    cell(26, 215, 168, 13, 9, 'CONSIGNMENT NOTE', 'center bold');
+    cell(26, 232, 168, 22, 13.5, 'No - ' + v('lrNo'), 'center bold accent');
+    cell(26, 259, 168, 16, 9, 'Date - ' + v('lrDate'), 'center bold');
+
+    // Middle column: Copy Tag, Risk, Insurance
+    const insYes = d.insurance === 'Insured';
+    const insNo = d.insurance === 'Not insured';
+    cell(204, 114, 178, 16, 9, COPY_NAMES[index].toUpperCase() + ' COPY', 'center bold middle accent');
+    cell(204, 133, 178, 17, 9, "AT OWNER’S RISK", 'center bold middle');
+    cell(206, 158, 174, 10, 7.5, 'This customer has stated that :-');
+    cell(206, 169, 174, 10, 7.5, (insYes ? '✓ ' : '☐ ') + 'He has insured the consignment OR');
+    cell(206, 180, 174, 10, 7.5, (insNo ? '✓ ' : '☐ ') + 'He has not insured the consignment');
+    cell(206, 195, 174, 11, 7.5, 'Company : ' + (v('insCompany') || '............................................'));
+    cell(206, 209, 86, 12, 7.5, 'Policy No : ' + (v('insPolicyNo') || '..............'));
+    cell(293, 209, 86, 12, 7.5, 'Date : ' + (v('insDate') || '..................'));
+    cell(206, 223, 86, 14, 7.5, 'Amount : ' + (v('insAmount') || '...............'));
+    cell(293, 223, 86, 14, 7.5, 'Risk : Owner Risk');
+    if (p.pan) cell(204, 244, 178, 13, 8.7, 'PAN NO : ' + s('pan'), 'center bold accent');
+    cell(204, 259, 178, 16, 8.2, p.transportId ? 'TRANSPORT ID : ' + s('transportId') : 'GSTIN : ' + s('gstin'), 'center bold accent');
+
+    // Right column: GST Payable, Notice, Route, Lorry, E-Way, Driver
+    cell(392, 115, 176, 14, 9, 'GST PAYABLE BY', 'center bold under');
+    cell(392, 130, 176, 13, 9, v('gstPayableBy'), 'center bold');
+    cell(392, 150, 176, 98, 7.3, '<b>NOTICE :-</b> ' + s('noticeText'), 'justify accent');
+    cell(392, 260, 176, 16, 8.8, '<b>From :-</b> ' + v('fromLocation'), 'middle');
+    cell(392, 284, 176, 16, 8.8, '<b>To :-</b> ' + v('toLocation'), 'middle');
+    cell(392, 308, 176, 16, 8.8, '<b>Lorry No. :-</b> ' + v('lorryNo'), 'middle');
+    cell(392, 333, 176, 58, 8.5, '<b>E-Way Bill No. :-</b>\n' + v('ewayBillNo'));
+    cell(392, 402, 176, 18, 8.8, '<b>Driver :-</b> ' + v('driverName'), 'middle');
+
+    // Expanded CONSIGNOR (283..354) and CONSIGNEE (354..425) boxes — 71pt tall each
+    for (const [key, top] of [['consignor', 288], ['consignee', 359]]) {
+      cell(26, top, 354, 14, 8.7, `<b>${key.toUpperCase()} :</b> ${v(key + 'Name')}`);
+      cell(26, top + 15, 354, 34, 8.2, v(key + 'Address'));
+      cell(26, top + 51, 354, 12, 8.4, `<b>GST NO :-</b> ${v(key + 'Gst')}`);
+    }
+
+    // Main Particulars & Charges Table (425..595)
+    const cols = [20, 102.44, 241.4, 296.98, 363.69, 430.39, 463.75, 574.9];
+    function inCol(col, y, height, pt, html, cls = 'center', end = col + 1) {
+      cell(cols[col] + 2, y, cols[end] - cols[col] - 4, height, pt, html, cls);
+    }
+
+    ['Packages', 'DESCRIPTION (Said to contain)', 'WEIGHT', 'RATE', 'Amount To Pay / Paid', '', 'Invoice No']
+      .forEach((label, i) => {
+        if (label) inCol(i, 428, 18, 7.6, label, 'bold center middle', i === 4 ? 6 : i + 1);
+      });
+    inCol(2, 450, 13, 7.5, 'ACTUAL', 'bold center middle');
+    inCol(4, 450, 13, 7.5, 'Rs.', 'bold center middle');
+    inCol(5, 450, 13, 7.5, 'Paid', 'bold center middle');
+
+    inCol(0, 469, 122, 8, v('packages'));
+    inCol(1, 469, 122, 8, v('description'));
+    inCol(2, 469, 41, 8, v('actualWeight'));
+    inCol(2, 516, 13, 7.5, 'Charged', 'bold center');
+    inCol(2, 533, 56, 8, v('chargedWeight'));
+    inCol(6, 469, 122, 7.7, v('invoiceNo'));
+
+    const totalStr = computeTotal();
+    [...CHARGE_FIELDS, ['', 'TOTAL']].forEach(([k, label], i) => {
+      const y = 467 + i * 16.25;
+      const cls = 'center middle' + (k ? '' : ' bold');
+      inCol(3, y, 13, 7.5, label, cls);
+      const amount = k === 'chgFreight' && !d.chgFreight ? v('paidLabel') : k ? v(k) : esc(totalStr);
+      inCol(4, y, 13, 7.5, amount, cls);
+      if (k === 'chgFreight' && d.chgFreight) inCol(5, y, 13, 7.2, v('paidLabel'), 'center middle');
+    });
+
+    // Value / Vehicle Row (595..620)
+    cell(24, 599, 213, 17, 7.9, '<b>VALUE RS :</b> ' + v('valueRs'), 'middle');
+    cell(246, 599, 213, 17, 7.9, '<b>VEHICLE TYPE :</b> ' + v('vehicleType'), 'middle');
+    cell(468, 597, 103, 21, 7.4, '<b>VEHICLE MODE :</b>\n' + v('vehicleMode'), 'center middle');
+
+    // Loading / Unloading Timing Row (620..650) — Project row removed
+    [
+      ['LOADING IN', 'loadingIn'],
+      ['LOADING OUT', 'loadingOut'],
+      ['UNLOADING IN', 'unloadingIn'],
+      ['UNLOADING OUT', 'unloadingOut']
+    ].forEach(([label, key], i) => {
+      cell(24 + 139 * i, 624, 131, 22, 7.5, `<b>${label} :</b>\n${v(key)}`, 'middle');
+    });
+
+    // Extended Footer Boxes (650..812, height 162pt)
+    // Box 1: Bank Details
+    cell(26, 658, 170, 14, 8.6, '<u>BANK DETAILS</u>', 'bold');
+    BANK_FIELDS.forEach(([key, label], i) => {
+      const y = 684 + 28 * i;
+      cell(26, y, 54, 16, 8.1, esc(label) + ':', 'bold middle');
+      cell(80, y, 116, 16, 8.2, s(key), 'middle');
+    });
+
+    // Box 2: Clean middle box (Conditions + Jurisdiction + Receiver's Signature)
+    // Box 2: Clean middle box (Conditions + Receiver's Signature)
+    cell(206, 658, 170, 32, 7.9, 'Not Responsible for Leakage /\nBreakage / Pilferage', 'center bold');
+    cell(206, 790, 170, 14, 8.5, 'Receiver’s Signature &amp; Stamp', 'center bold');
+
+    // Box 3: Authorised Sign
+    cell(384, 658, 187, 16, 8.4, s('companyName'), 'center bold');
+    cell(384, 790, 187, 14, 8.4, 'AUTHORISED SIGN', 'center bold');
+
+    parts.push('</article>');
+    return parts.join('');
+  }
+
+  function renderPreview() {
+    $('preview-scale').innerHTML = buildCopy(activeCopy);
+    $('print-root').innerHTML = [0, 1, 2].map(i => buildCopy(i)).join('');
+    applyScale();
+  }
+
+  function applyScale() {
+    const wrap = $('preview-container');
+    const sc = $('preview-scale');
+    const avail = Math.max(320, wrap.clientWidth - 20);
+    const sheetPx = 793.7; // 595.28pt at 96dpi
+    let ratio = Math.min(1, avail / sheetPx);
+    if (zoomed) ratio = Math.min(1.18, Math.max(ratio, 1));
+    sc.style.transform = `scale(${ratio})`;
+    sc.style.height = `${Math.round(1122.5 * ratio)}px`;
+  }
+
+  window.addEventListener('resize', applyScale);
+
+  // 3-Step Editor Definition (Project row removed completely)
+  const STEPS = [
+    {
+      title: 'Trip details',
+      groups: [
+        ['Booking', [
+          ['lrNo', 'LR number'],
+          ['lrDate', 'LR date'],
+          ['fromLocation', 'From'],
+          ['toLocation', 'To'],
+          ['lorryNo', 'Lorry number'],
+          ['gstPayableBy', 'GST payable by', ['CONSIGNEE', 'CONSIGNOR', 'GTA']],
+          ['driverName', 'Driver name'],
+          ['ewayBillNo', 'E-way bill number', 'area', 1]
+        ]],
+        ['Loading & unloading timing', [
+          ['loadingIn', 'Loading in'],
+          ['loadingOut', 'Loading out'],
+          ['unloadingIn', 'Unloading in'],
+          ['unloadingOut', 'Unloading out']
+        ]]
+      ]
+    },
+    {
+      title: 'Sender & receiver',
+      groups: [
+        ['Consignor (Sender)', [
+          ['consignorName', 'Name', null, 1],
+          ['consignorAddress', 'Address', 'area', 1],
+          ['consignorGst', 'GST number', null, 1]
+        ]],
+        ['Consignee (Receiver)', [
+          ['consigneeName', 'Name', null, 1],
+          ['consigneeAddress', 'Address', 'area', 1],
+          ['consigneeGst', 'GST number', null, 1]
+        ]]
+      ]
+    },
+    {
+      title: 'Goods & charges',
+      groups: [
+        ['Goods and invoice', [
+          ['packages', 'Packages'],
+          ['description', 'Description (Said to contain)', 'area', 1],
+          ['actualWeight', 'Actual weight'],
+          ['chargedWeight', 'Charged weight'],
+          ['invoiceNo', 'Invoice / delivery challan', 'area', 1],
+          ['valueRs', 'Value (Rs.)'],
+          ['vehicleType', 'Vehicle type'],
+          ['vehicleMode', 'Vehicle mode']
+        ]],
+        ['Freight and charges', [
+          ...CHARGE_FIELDS.map(([k, l]) => [k, l]),
+          ['paidLabel', 'Payment status', ['TO PAY', 'PAID', 'TBB']]
+        ]],
+        ['Insurance', [
+          ['insurance', 'Insurance status', ['Not insured', 'Insured', 'Unspecified']],
+          ['insCompany', 'Insurance company'],
+          ['insPolicyNo', 'Policy number'],
+          ['insDate', 'Policy date'],
+          ['insAmount', 'Amount']
+        ]]
+      ]
+    }
+  ];
+
+  function drawEditor() {
+    const stepDef = STEPS[currentStep];
+    let html = '';
+    for (const [groupTitle, fields] of stepDef.groups) {
+      html += `<div class="space-y-3"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">${esc(groupTitle)}</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
+      for (const [key, label, type, full] of fields) {
+        const span = full ? 'sm:col-span-2' : '';
+        const val = esc(receipt[key]);
+        if (Array.isArray(type)) {
+          const opts = type.map(o => `<option value="${esc(o)}" ${receipt[key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('');
+          html += `<label class="${span} block"><span class="block text-xs font-medium text-slate-700 mb-1">${esc(label)}</span><select data-field="${key}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-red-500">${opts}</select></label>`;
+        } else if (type === 'area') {
+          html += `<label class="${span} block"><span class="block text-xs font-medium text-slate-700 mb-1">${esc(label)}</span><textarea data-field="${key}" rows="2" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500">${val}</textarea></label>`;
+        } else {
+          html += `<label class="${span} block"><span class="block text-xs font-medium text-slate-700 mb-1">${esc(label)}</span><input type="text" data-field="${key}" value="${val}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"></label>`;
+        }
+      }
+      html += `</div></div>`;
+    }
+    const body = $('editor-body');
+    body.innerHTML = html;
+
+    body.querySelectorAll('[data-field]').forEach(el => {
+      el.addEventListener('input', (e) => {
+        receipt[e.target.dataset.field] = e.target.value;
+        renderPreview();
+      });
+    });
+
+    // Update step buttons
+    document.querySelectorAll('.step-btn').forEach((btn, idx) => {
+      if (idx === currentStep) {
+        btn.className = 'step-btn py-3 px-2 text-xs sm:text-sm font-semibold border-b-2 border-red-600 text-red-700 bg-white';
+      } else {
+        btn.className = 'step-btn py-3 px-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      }
+    });
+    $('step-indicator').textContent = `Step ${currentStep + 1} of ${STEPS.length}`;
+    $('btn-prev').disabled = currentStep === 0;
+    $('btn-next').textContent = currentStep === STEPS.length - 1 ? 'Save LR ✓' : 'Next →';
+  }
+
+  // Saved LRs View
+  function drawSavedList() {
+    const q = ($('saved-search').value || '').toLowerCase().trim();
+    const filtered = activeItems().filter(item => {
+      if (!q) return true;
+      return [item.lrNo, item.consignorName, item.consigneeName, item.lorryNo, item.toLocation]
+        .some(x => String(x || '').toLowerCase().includes(q));
+    });
+
+    const el = $('saved-list');
+    if (!filtered.length) {
+      el.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">No saved LRs found. Click <b>Save LR</b> while editing to store a receipt.</div>`;
+      return;
+    }
+
+    let html = `<table class="w-full text-sm text-left border-collapse">
+      <thead>
+        <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+          <th class="py-2.5 px-3">LR No</th>
+          <th class="py-2.5 px-3">Date</th>
+          <th class="py-2.5 px-3">Route</th>
+          <th class="py-2.5 px-3">Consignor → Consignee</th>
+          <th class="py-2.5 px-3">Lorry</th>
+          <th class="py-2.5 px-3 text-right">Actions</th>
+        </tr>
+      </thead><tbody class="divide-y divide-slate-100">`;
+
+    for (const item of filtered) {
+      html += `<tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3 font-bold text-red-700">${esc(item.lrNo)}</td>
+        <td class="py-2.5 px-3 text-slate-600">${esc(item.lrDate)}</td>
+        <td class="py-2.5 px-3">${esc(item.fromLocation)} → ${esc(item.toLocation)}</td>
+        <td class="py-2.5 px-3">${esc(item.consignorName || '-')} → ${esc(item.consigneeName || '-')}</td>
+        <td class="py-2.5 px-3 text-slate-600">${esc(item.lorryNo || '-')}</td>
+        <td class="py-2.5 px-3 text-right space-x-2 whitespace-nowrap">
+          <button type="button" data-load="${esc(item.id)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700">Open</button>
+          <button type="button" data-del="${esc(item.id)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50">Delete</button>
+        </td>
+      </tr>`;
+    }
+    html += `</tbody></table>`;
+    el.innerHTML = html;
+
+    el.querySelectorAll('[data-load]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const found = savedList.find(x => x.id === btn.dataset.load);
+        if (found) {
+          const { _del, _u, ...copy } = found;
+          receipt = copy;
+          switchTab('create');
+          drawEditor();
+          renderPreview();
+          showToast(`Loaded LR #${receipt.lrNo}`);
+        }
+      });
+    });
+
+    el.querySelectorAll('[data-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = savedList.find(x => x.id === btn.dataset.del);
+        if (target) {
+          target._del = true;
+          target._u = Date.now();
+        }
+        saveListToStorage();
+        scheduleSync();
+        drawSavedList();
+        showToast('LR deleted');
+      });
+    });
+  }
+
+  // Company Settings View
+  function drawSettings() {
+    const body = $('settings-body');
+    const logoPreview = validLogo(profile.logoDataUrl)
+      ? `<img src="${esc(profile.logoDataUrl)}" class="w-16 h-16 object-contain border border-slate-200 rounded-lg bg-white p-1">`
+      : `<div class="w-16 h-16 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400">No Logo</div>`;
+
+    const field = (k, label, area = false, full = false) => {
+      const span = full ? 'sm:col-span-2' : '';
+      if (area) {
+        return `<label class="${span} block"><span class="block text-xs font-medium text-slate-700 mb-1">${esc(label)}</span><textarea data-prof="${k}" rows="3" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500">${esc(profile[k])}</textarea></label>`;
+      }
+      return `<label class="${span} block"><span class="block text-xs font-medium text-slate-700 mb-1">${esc(label)}</span><input type="text" data-prof="${k}" value="${esc(profile[k])}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"></label>`;
+    };
+
+    body.innerHTML = `
+      <div class="flex flex-wrap items-center gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+        ${logoPreview}
+        <div class="flex-1 min-w-[200px]">
+          <p class="text-sm font-semibold text-slate-800">Company Logo</p>
+          <p class="text-xs text-slate-500 mb-2">PNG, JPEG, WebP, or SVG. Shown on top-right of the LR.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="text-xs">
+            <select id="logo-size" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="sm" ${profile.logoSize === 'sm' ? 'selected' : ''}>Small</option>
+              <option value="md" ${profile.logoSize === 'md' ? 'selected' : ''}>Medium</option>
+              <option value="lg" ${profile.logoSize === 'lg' ? 'selected' : ''}>Large</option>
+            </select>
+            ${validLogo(profile.logoDataUrl) ? `<button type="button" id="btn-remove-logo" class="px-2.5 py-1 text-xs rounded-lg border border-red-200 text-red-600 hover:bg-red-50">Remove</button>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${field('companyName', 'Company Name', false, true)}
+        ${field('address1', 'Address Line 1')}
+        ${field('address2', 'Address Line 2')}
+        ${field('mob1', 'Phone 1')}
+        ${field('mob2', 'Phone 2 (optional)')}
+        ${field('email', 'Email')}
+        ${field('state', 'State')}
+        ${field('gstin', 'GSTIN')}
+        ${field('pan', 'PAN No.')}
+        ${field('transportId', 'Transport ID (optional)')}
+        ${field('stampCity', 'Jurisdiction Line')}
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Bank Details</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${field('bankName', 'Bank Name')}
+          ${field('bankAccount', 'Account Number')}
+          ${field('bankIfsc', 'IFSC Code')}
+          ${field('bankBranch', 'Branch')}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Printed Conditions</h3>
+        <div class="grid grid-cols-1 gap-3">
+          ${field('cautionText', 'Caution Text', true, true)}
+          ${field('demurrageText', 'Demurrage Text', true, true)}
+          ${field('noticeText', 'Notice Text', true, true)}
+        </div>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-prof]').forEach(el => {
+      el.addEventListener('input', (e) => {
+        profile[e.target.dataset.prof] = e.target.value;
+        profile._pu = Date.now();
+        renderPreview();
+      });
+    });
+
+    $('logo-size').addEventListener('change', (e) => {
+      profile.logoSize = e.target.value;
+      profile._pu = Date.now();
+      renderPreview();
+    });
+
+    $('logo-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        profile.logoDataUrl = String(reader.result || '');
+        profile._pu = Date.now();
+        drawSettings();
+        renderPreview();
+        scheduleSync();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const rem = $('btn-remove-logo');
+    if (rem) {
+      rem.addEventListener('click', () => {
+        profile.logoDataUrl = '';
+        profile._pu = Date.now();
+        drawSettings();
+        renderPreview();
+        scheduleSync();
+      });
+    }
+  }
+
+  // Tab switching
+  function switchTab(name) {
+    ['create', 'saved', 'settings', 'sync'].forEach(t => {
+      $(`tab-${t}`).classList.toggle('hidden', t !== name);
+    });
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      if (btn.dataset.tab === name) {
+        btn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-white text-slate-900 shadow-sm';
+      } else {
+        btn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-300 hover:text-white';
+      }
+    });
+    if (name === 'saved') drawSavedList();
+    if (name === 'settings') drawSettings();
+    if (name === 'create') applyScale();
+    if (name === 'sync') updateSyncPanel();
+  }
+
+  // PDF 1.4 Generator: renders each of the 3 A4 sheets directly from its exact DOM & SVG ruling grid
+  async function renderSheetToJpegBytes(sheetEl) {
+    const w = Math.round(PDF_PAGE.width * PDF_PAGE.density);
+    const h = Math.round(PDF_PAGE.height * PDF_PAGE.density);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw exact SVG ruling rects
+    const sx = w / PDF_PAGE.width;
+    const sy = h / PDF_PAGE.height;
+    ctx.save();
+    ctx.scale(sx, sy);
+    ctx.fillStyle = '#000';
+    for (const [rx, ry, rw, rh] of getRules()) {
+      ctx.fillRect(rx, ry, rw, rh);
+    }
+    ctx.restore();
+
+    // Draw logo if present
+    const logoImg = sheetEl.querySelector('.paper-logo');
+    if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+      const origin = sheetEl.getBoundingClientRect();
+      const r = logoImg.getBoundingClientRect();
+      const lx = ((r.left - origin.left) / origin.width) * w;
+      const ly = ((r.top - origin.top) / origin.height) * h;
+      const lw = (r.width / origin.width) * w;
+      const lh = (r.height / origin.height) * h;
+      ctx.drawImage(logoImg, lx, ly, lw, lh);
+    }
+
+    // Draw text cells matching exact position, alignment, color, and weight
+    const origin = sheetEl.getBoundingClientRect();
+    const scaleX = w / origin.width;
+    const scaleY = h / origin.height;
+
+    const cells = sheetEl.querySelectorAll('.cell');
+    for (const cellEl of cells) {
+      const ink = cellEl.querySelector('.ink');
+      if (!ink) continue;
+      const rect = cellEl.getBoundingClientRect();
+      const cs = window.getComputedStyle(ink);
+      const fontSizePt = parseFloat(cellEl.style.fontSize) || 8;
+      const fontPx = fontSizePt * (w / PDF_PAGE.width);
+      const isBold = cellEl.classList.contains('bold') || cs.fontWeight >= 600;
+      ctx.font = `${isBold ? '700' : '400'} ${fontPx}px Arial, Helvetica, sans-serif`;
+      ctx.fillStyle = cellEl.classList.contains('accent') ? '#b91c1c' : '#000000';
+      ctx.textBaseline = 'top';
+
+      const x0 = (rect.left - origin.left) * scaleX;
+      const y0 = (rect.top - origin.top) * scaleY;
+      const cw = rect.width * scaleX;
+      const ch = rect.height * scaleY;
+      const alignCenter = cellEl.classList.contains('center');
+
+      const rawText = ink.innerText || '';
+      const paragraphs = rawText.split('\n');
+      const lines = [];
+      for (const para of paragraphs) {
+        const words = para.split(' ');
+        let line = '';
+        for (const word of words) {
+          const test = line ? line + ' ' + word : word;
+          if (ctx.measureText(test).width > cw - 2 && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        lines.push(line);
+      }
+
+      const lineH = fontPx * 1.18;
+      let startY = y0;
+      if (cellEl.classList.contains('middle')) {
+        startY = y0 + Math.max(0, (ch - lines.length * lineH) / 2);
+      }
+      lines.forEach((ln, idx) => {
+        const ly = startY + idx * lineH;
+        if (ly > y0 + ch + 2) return;
+        let lx = x0;
+        if (alignCenter) {
+          ctx.textAlign = 'center';
+          lx = x0 + cw / 2;
+        } else {
+          ctx.textAlign = 'left';
+        }
+        ctx.fillText(ln, lx, ly);
+      });
+    }
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const bin = atob(dataUrl.split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { bytes, w, h };
+  }
+
+  function buildPdf14(images) {
+    const chunks = [];
+    let offset = 0;
+    const offsets = [0];
+
+    const pushStr = (s) => {
+      const b = new TextEncoder().encode(s);
+      chunks.push(b);
+      offset += b.length;
+    };
+    const pushBytes = (b) => {
+      chunks.push(b);
+      offset += b.length;
+    };
+
+    pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+    const totalPages = images.length;
+    // Object IDs: 1 = Catalog, 2 = Pages, then for each page: Page, Content, Image
+    const pageIds = [];
+    for (let i = 0; i < totalPages; i++) pageIds.push(3 + i * 3);
+
+    // 1: Catalog
+    offsets.push(offset);
+    pushStr(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
+
+    // 2: Pages
+    offsets.push(offset);
+    pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${totalPages} >>\nendobj\n`);
+
+    images.forEach((img, i) => {
+      const pageId = 3 + i * 3;
+      const contentId = pageId + 1;
+      const imgId = pageId + 2;
+      const pw = PDF_PAGE.width.toFixed(2);
+      const ph = PDF_PAGE.height.toFixed(2);
+
+      // Page object
+      offsets.push(offset);
+      pushStr(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+
+      // Content stream
+      const stream = `q\n${pw} 0 0 ${ph} 0 0 cm\n/Im${i} Do\nQ\n`;
+      offsets.push(offset);
+      pushStr(`${contentId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`);
+
+      // Image XObject
+      offsets.push(offset);
+      pushStr(`${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`);
+      pushBytes(img.bytes);
+      pushStr(`\nendstream\nendobj\n`);
+    });
+
+    const xrefStart = offset;
+    pushStr(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+    for (let i = 1; i < offsets.length; i++) {
+      pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+    }
+    pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+    return new Blob(chunks, { type: 'application/pdf' });
+  }
+
+  async function downloadPdf() {
+    const btn = $('btn-pdf');
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    try {
+      const printRoot = $('print-root');
+      printRoot.style.display = 'block';
+      printRoot.style.position = 'fixed';
+      printRoot.style.left = '-9999px';
+      printRoot.style.top = '0';
+
+      const sheets = Array.from(printRoot.querySelectorAll('.sheet'));
+      const images = [];
+      for (const sh of sheets) {
+        images.push(await renderSheetToJpegBytes(sh));
+      }
+
+      printRoot.style.display = '';
+      printRoot.style.position = '';
+      printRoot.style.left = '';
+      printRoot.style.top = '';
+
+      const blob = buildPdf14(images);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Heavens-LR-${(receipt.lrNo || 'draft').replace(/[^\w-]/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('PDF downloaded (3 A4 copies)');
+    } catch (err) {
+      console.error(err);
+      showToast('Could not generate PDF. Please try Print → Save as PDF.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download PDF';
+    }
+  }
+
+  function saveCurrentLr() {
+    const idx = savedList.findIndex(x => x.id === receipt.id);
+    const now = Date.now();
+    const item = { ...receipt, _u: now, _del: false };
+    receipt._u = now;
+    if (idx >= 0) savedList[idx] = item;
+    else savedList.unshift(item);
+    saveListToStorage();
+    scheduleSync();
+    showToast(`Saved LR #${receipt.lrNo || 'Draft'}`);
+  }
+
+  // Event Bindings
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.step-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentStep = Number(btn.dataset.step);
+      drawEditor();
+    });
+  });
+
+  $('btn-prev').addEventListener('click', () => {
+    if (currentStep > 0) {
+      currentStep--;
+      drawEditor();
+    }
+  });
+
+  $('btn-next').addEventListener('click', () => {
+    if (currentStep < STEPS.length - 1) {
+      currentStep++;
+      drawEditor();
+    } else {
+      saveCurrentLr();
+    }
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCopy = Number(btn.dataset.copy);
+      document.querySelectorAll('.copy-btn').forEach((b, i) => {
+        b.className = i === activeCopy
+          ? 'copy-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-red-700 shadow-sm'
+          : 'copy-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900';
+      });
+      renderPreview();
+    });
+  });
+
+  $('btn-zoom').addEventListener('click', () => {
+    zoomed = !zoomed;
+    $('btn-zoom').textContent = zoomed ? 'Fit Preview' : 'Enlarge Preview';
+    applyScale();
+  });
+
+  $('btn-new').addEventListener('click', () => {
+    receipt = blankReceipt(suggestNextLrNo());
+    currentStep = 0;
+    switchTab('create');
+    drawEditor();
+    renderPreview();
+    showToast(`Started new LR #${receipt.lrNo}`);
+  });
+
+  $('btn-save').addEventListener('click', saveCurrentLr);
+  $('btn-print').addEventListener('click', () => window.print());
+  $('btn-pdf').addEventListener('click', downloadPdf);
+  $('saved-search').addEventListener('input', drawSavedList);
+
+  $('btn-save-settings').addEventListener('click', () => {
+    profile._pu = Date.now();
+    saveProfileToStorage();
+    renderPreview();
+    scheduleSync();
+    showToast('Company settings saved');
+  });
+
+  $('btn-reset-settings').addEventListener('click', () => {
+    profile = { ...DEFAULTS, _pu: Date.now() };
+    saveProfileToStorage();
+    drawSettings();
+    renderPreview();
+    scheduleSync();
+    showToast('Settings reset to defaults');
+  });
+
+  // Sync controls
+  $('btn-google-signin').addEventListener('click', googleSignIn);
+  $('btn-account-sync').addEventListener('click', () => syncNow(true));
+  $('btn-google-signout').addEventListener('click', googleSignOut);
+  $('btn-save-client-id').addEventListener('click', () => {
+    const v = ($('google-client-id').value || '').trim();
+    const errEl = $('google-client-id-error');
+    if (!/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/.test(v)) {
+      errEl.textContent = 'Paste the Client ID that ends with .apps.googleusercontent.com';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    errEl.classList.add('hidden');
+    googleClientId = v;
+    tokenClient = null;
+    googleToken = null;
+    googleUser = null;
+    try { localStorage.setItem(STORAGE_GOOGLE_CLIENT_ID, v); } catch {}
+    const setup = $('google-setup');
+    if (setup) setup.open = false;
+    lastSyncAt = 0;
+    updateSyncPanel();
+    showToast('Google Client ID saved. Now click Sign in with Google.');
+  });
+
+  // Init
+  try { localStorage.removeItem('heavens_lr_sync_key_v1'); } catch {}
+  saveListToStorage();
+  drawEditor();
+  renderPreview();
+  updateSyncPanel();
+  resumeGoogleSession();
+  setInterval(() => {
+    if (syncOn() && !syncing && !document.hidden) syncNow(false);
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && syncOn() && !syncing) syncNow(false);
+  });
+})();
+</script>
+</body>
+</html>
